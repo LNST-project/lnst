@@ -1,5 +1,6 @@
 import re
 import os
+import shlex
 import logging
 import subprocess
 import signal
@@ -8,7 +9,8 @@ from lnst.Common.Parameters import (
     StrParam,
     ListParam,
     DeviceParam,
-    BoolParam,
+    ChoiceParam,
+    DictParam,
 )
 from lnst.Common.Utils import is_installed
 from lnst.Tests.BaseTestModule import BaseTestModule
@@ -18,7 +20,10 @@ class PacketAssert(BaseTestModule):
     interface = DeviceParam(mandatory=True)
     p_filter = StrParam(default="")
     grep_for = ListParam(default=[])
-    promiscuous = BoolParam(default=False)
+    tool = ChoiceParam(
+        type=StrParam, choices={"tcpdump", "tshark"}, default="tcpdump"
+    )
+    tool_config = DictParam(default={})
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -31,14 +36,35 @@ class PacketAssert(BaseTestModule):
                 self._grep_exprs.append(expr)
 
     def _compose_cmd(self):
+        if self.params.tool == "tshark":
+            return self._compose_tshark_cmd()
+        return self._compose_tcpdump_cmd()
+
+    def _compose_tcpdump_cmd(self):
         cmd = "tcpdump"
-        if not self.params.promiscuous:
+        if not self.params.tool_config.get("promiscuous", False):
             cmd += " -p"
         iface = self.params.interface.name
         filt = self.params.p_filter
         cmd += ' -nn -U -i %s "%s"' % (iface, filt)
 
         return cmd
+
+    def _compose_tshark_cmd(self):
+        tool_config = self.params.tool_config
+        cmd = ["tshark"]
+        if not tool_config.get("promiscuous", False):
+            cmd.append("-p")
+        cmd += ["-l", "-n", "-i", self.params.interface.name]
+        if self.params.p_filter:
+            cmd += ["-f", self.params.p_filter]
+        for decode_rule in tool_config.get("decode_as", []):
+            cmd += ["-d", decode_rule]
+        display_filter = tool_config.get("display_filter", "")
+        if display_filter:
+            cmd += ["-Y", display_filter]
+
+        return shlex.join(cmd)
 
     def _check_line(self, line):
         if line != "":
@@ -49,8 +75,10 @@ class PacketAssert(BaseTestModule):
 
     def run(self):
         self._res_data = {}
-        if not is_installed("tcpdump"):
-            self._res_data["msg"] = "tcpdump is not installed on this machine!"
+        if not is_installed(self.params.tool):
+            self._res_data["msg"] = (
+                f"{self.params.tool} is not installed on this machine!"
+            )
             logging.error(self._res_data["msg"])
             return False
 
