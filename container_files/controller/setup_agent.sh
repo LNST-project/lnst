@@ -34,6 +34,7 @@ dnf install -y \
     libnl3-devel \
     iproute-tc \
     tcpdump \
+    wireshark-cli \
     iperf3 \
     NetworkManager-config-server \
 

@@ -19,6 +19,7 @@ RUN dnf install -y initscripts \
     perf \
     perftest \
     tcpdump \
+    wireshark-cli \
     libnl3-devel \
     nftables \
     openvswitch \
