@@ -174,17 +174,17 @@ class GeneveTunnelRecipe(
             inner_proto, icmp_match = "ip", "icmp.type == 8"
         elif isinstance(ip2, Ip6Address):
             inner_proto, icmp_match = "ipv6", "icmpv6.type == 128"
-        # layer index counts per protocol, inner ip is #1 when families differ
-        inner_layer = 2 if inner_proto == outer_proto else 1
 
+        # a field matches if any layer has the value, so outer and inner
+        # addresses can be checked without the field#N layer syntax
         pa_kwargs["tool_config"] = {
             "decode_as": ["udp.port==6081,geneve"],
             "display_filter": (
-                f"{outer_proto}.src#1 == {m1_carrier_ip}"
-                f" && {outer_proto}.dst#1 == {m2_carrier_ip}"
+                f"{outer_proto}.src == {m1_carrier_ip}"
+                f" && {outer_proto}.dst == {m2_carrier_ip}"
                 " && geneve.vni == 1234"
-                f" && {inner_proto}.src#{inner_layer} == {ip1}"
-                f" && {inner_proto}.dst#{inner_layer} == {ip2}"
+                f" && {inner_proto}.src == {ip1}"
+                f" && {inner_proto}.dst == {ip2}"
                 f" && {icmp_match}"
             ),
         }
