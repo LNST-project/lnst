@@ -13,7 +13,8 @@ class PacketAssertConf(object):
         self._grep_for = kwargs.get("grep_for", [])
         self._p_min = kwargs.get("p_min", 10)
         self._p_max = kwargs.get("p_max", 0)
-        self._promiscuous = kwargs.get("promiscuous", False)
+        self._tool = kwargs.get("tool", "tcpdump")
+        self._tool_config = kwargs.get("tool_config", {})
 
     @property
     def host(self):
@@ -44,8 +45,12 @@ class PacketAssertConf(object):
         return self._p_max
 
     @property
-    def promiscuous(self):
-        return self._promiscuous
+    def tool(self):
+        return self._tool
+
+    @property
+    def tool_config(self):
+        return self._tool_config
 
 class PacketAssertTestAndEvaluate(BaseRecipe):
     def __init__(self, **kwargs):
@@ -146,7 +151,9 @@ class PacketAssertTestAndEvaluate(BaseRecipe):
         if packet_assert_config.grep_for:
             kwargs["grep_for"] = packet_assert_config.grep_for
 
-        if packet_assert_config.promiscuous:
-            kwargs["promiscuous"] = packet_assert_config.promiscuous
+        kwargs["tool"] = packet_assert_config.tool
+
+        if packet_assert_config.tool_config:
+            kwargs["tool_config"] = packet_assert_config.tool_config
 
         return kwargs

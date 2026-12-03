@@ -162,23 +162,32 @@ class GeneveTunnelRecipe(
         ip2 = ping_config.destination_address
 
         pa_kwargs = {}
+        pa_kwargs["tool"] = "tshark"
         if self.params.carrier_ipversion == "ipv4":
             pa_kwargs["p_filter"] = "ip host {}".format(m1_carrier_ip)
-            grep_pattern = r"IP "
+            outer_proto = "ip"
         else:
             pa_kwargs["p_filter"] = "ip6"
-            grep_pattern = r"IP6 "
-
-        grep_pattern += r"{}\.[0-9]+ > {}\.[0-9]+: Geneve.*vni 0x4d2: ".format(
-            m1_carrier_ip, m2_carrier_ip
-        )
+            outer_proto = "ipv6"
 
         if isinstance(ip2, Ip4Address):
-            grep_pattern += r"IP {} > {}: ICMP".format(ip1, ip2)
+            inner_proto, icmp_match = "ip", "icmp.type == 8"
         elif isinstance(ip2, Ip6Address):
-            grep_pattern += r"IP6 {} > {}: ICMP6".format(ip1, ip2)
+            inner_proto, icmp_match = "ipv6", "icmpv6.type == 128"
 
-        pa_kwargs["grep_for"] = [grep_pattern]
+        # a field matches if any layer has the value, so outer and inner
+        # addresses can be checked without the field#N layer syntax
+        pa_kwargs["tool_config"] = {
+            "decode_as": ["udp.port==6081,geneve"],
+            "display_filter": (
+                f"{outer_proto}.src == {m1_carrier_ip}"
+                f" && {outer_proto}.dst == {m2_carrier_ip}"
+                " && geneve.vni == 1234"
+                f" && {inner_proto}.src == {ip1}"
+                f" && {inner_proto}.dst == {ip2}"
+                f" && {icmp_match}"
+            ),
+        }
 
         if ping_config.count:
             pa_kwargs["p_min"] = ping_config.count
