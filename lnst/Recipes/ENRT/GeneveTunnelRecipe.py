@@ -23,6 +23,8 @@ from lnst.Recipes.ENRT.ConfigMixins.OffloadSubConfigMixin import (
 )
 from lnst.Recipes.ENRT.RecipeReqs import SimpleNetworkReq
 
+GENEVE_VNI = 1234
+
 
 class GeneveTunnelRecipe(
     CommonHWSubConfigMixin, OffloadSubConfigMixin, SimpleNetworkReq, BaseTunnelRecipe
@@ -113,8 +115,8 @@ class GeneveTunnelRecipe(
         a_ip6 = Ip6Address("fee0::10/64")
         b_ip6 = Ip6Address("fee0::20/64")
 
-        m1.gnv_tunnel = GeneveDevice(remote=endpoint2_ip, id=1234)
-        m2.gnv_tunnel = GeneveDevice(remote=endpoint1_ip, id=1234)
+        m1.gnv_tunnel = GeneveDevice(remote=endpoint2_ip, id=GENEVE_VNI)
+        m2.gnv_tunnel = GeneveDevice(remote=endpoint1_ip, id=GENEVE_VNI)
 
         # A
         m1.gnv_tunnel.mtu = 1400
@@ -144,9 +146,12 @@ class GeneveTunnelRecipe(
 
     def get_packet_assert_config(self, ping_config):
         """
-        The packet assert test configuration contains filter for ip6 protocol
-        and grep patterns to match the ICMP or ICMP6 echo requests encapsulated
-        by Geneve.
+        The packet assert test configuration matches the ICMP or ICMP6 echo
+        requests encapsulated by Geneve solely by tcpdump BPF filter. The
+        filter matches the outer carrier addresses, the Geneve VNI and the
+        inner tunnelled addresses and ICMP type. grep patterns are not used
+        due to tcpdump Geneve dissector issues, see
+        https://github.com/LNST-project/lnst/issues/460
         """
         if self.params.carrier_ipversion == "ipv4":
             ip_filter = {"family": AF_INET}
@@ -161,24 +166,26 @@ class GeneveTunnelRecipe(
         ip1 = ping_config.client_bind
         ip2 = ping_config.destination_address
 
-        pa_kwargs = {}
         if self.params.carrier_ipversion == "ipv4":
-            pa_kwargs["p_filter"] = "ip host {}".format(m1_carrier_ip)
-            grep_pattern = r"IP "
+            outer_filter = f"ip src {m1_carrier_ip} and ip dst {m2_carrier_ip}"
         else:
-            pa_kwargs["p_filter"] = "ip6"
-            grep_pattern = r"IP6 "
-
-        grep_pattern += r"{}\.[0-9]+ > {}\.[0-9]+: Geneve.*vni 0x4d2: ".format(
-            m1_carrier_ip, m2_carrier_ip
-        )
+            outer_filter = f"ip6 src {m1_carrier_ip} and ip6 dst {m2_carrier_ip}"
 
         if isinstance(ip2, Ip4Address):
-            grep_pattern += r"IP {} > {}: ICMP".format(ip1, ip2)
+            inner_filter = (
+                f"ip src {ip1} and ip dst {ip2} and icmp[icmptype] = icmp-echo"
+            )
         elif isinstance(ip2, Ip6Address):
-            grep_pattern += r"IP6 {} > {}: ICMP6".format(ip1, ip2)
+            # ip6[40] is the ICMPv6 type of the inner packet, 128 is echo request
+            inner_filter = (
+                f"ip6 src {ip1} and ip6 dst {ip2} and icmp6[icmp6type] = icmp6-echo"
+            )
+        else:
+            raise Exception("The destination address is nor IPv4 or IPv6 address")
 
-        pa_kwargs["grep_for"] = [grep_pattern]
+        pa_kwargs = {
+            "p_filter": f"{outer_filter} and geneve {GENEVE_VNI} and {inner_filter}"
+        }
 
         if ping_config.count:
             pa_kwargs["p_min"] = ping_config.count
