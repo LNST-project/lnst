@@ -145,11 +145,17 @@ class JsonRunSummaryFormatter(RunSummaryFormatter):
             else:
                 logging.warning(f"unhandled measurement result type: {result.measurement_type}")
                 measurement_data = None
-            return ret | {
+            out = ret | {
                 "type": "measurement",
                 "measurement_type": result.measurement_type,
                 "data": measurement_data,
             }
+            if (meas_results := result.measurement_results) is not None:
+                out["measurement_class"] = meas_results.measurement.__class__.__name__
+                out["measurement_metadata"] = meas_results.measurement_metadata
+                out["metric_metadata"] = meas_results.metric_metadata
+                out["hosts"] = meas_results.hosts
+            return out
         else:
             if result.data is not None:
                 logging.warning(f"unhandled recipe result type: {repr(result)}, can't format its data")
