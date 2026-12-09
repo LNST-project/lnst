@@ -29,6 +29,18 @@ class FlowMeasurementResults(BaseMeasurementResults):
         return self._flow
 
     @property
+    def hosts(self) -> dict[str, str]:
+        return self._hosts_from(
+            getattr(self.flow, "generator", None),
+            getattr(self.flow, "receiver", None),
+        )
+
+    @property
+    def measurement_metadata(self) -> dict:
+        label = getattr(self.flow, "label", None)
+        return {"flow": label} if label else {}
+
+    @property
     def generator_results(self) -> ParallelPerfResult:
         return self._generator_results
 

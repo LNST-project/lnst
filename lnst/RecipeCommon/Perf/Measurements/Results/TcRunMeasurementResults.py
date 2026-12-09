@@ -31,6 +31,10 @@ class TcRunMeasurementResults(BaseMeasurementResults):
         return self.device.host
 
     @property
+    def hosts(self) -> dict[str, str]:
+        return self._hosts_from(self.host)
+
+    @property
     def rule_install_rate(self) -> ParallelPerfResult:
         return self._rule_install_rate
 

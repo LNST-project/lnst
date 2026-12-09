@@ -45,6 +45,25 @@ class ForwardingMeasurementResults(BaseMeasurementResults):
         return self._flows
 
     @property
+    def hosts(self) -> dict[str, str]:
+        return self._hosts_from(
+            *(
+                ns
+                for flow in self.flows
+                for ns in (
+                    flow.generator,
+                    flow.receiver,
+                    getattr(getattr(flow, "forwarder_rx_nic", None), "host", None),
+                    getattr(getattr(flow, "forwarder_tx_nic", None), "host", None),
+                )
+            )
+        )
+
+    @property
+    def measurement_metadata(self) -> dict:
+        return {"flow": self.flow.label}
+
+    @property
     def metrics(self) -> list[str]:
         return [
             "generator_results",

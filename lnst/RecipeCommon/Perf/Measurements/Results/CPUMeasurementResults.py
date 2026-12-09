@@ -31,8 +31,12 @@ class CPUMeasurementResults(BaseMeasurementResults):
         return ['utilization']
 
     @property
-    def metric_metadata(self) -> dict:
-        return {metric: {"host": self._host.hostid, "cpu": self._cpu} for metric in self.metrics}
+    def hosts(self) -> dict[str, str]:
+        return self._hosts_from(self._host)
+
+    @property
+    def measurement_metadata(self) -> dict:
+        return {"host": self._host.hostid, "cpu": self._cpu}
 
     def describe(self):
         return "host {host} cpu '{cpu}' utilization: {average:.2f} +-{deviation:.2f} {unit} per second".format(

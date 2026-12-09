@@ -24,8 +24,30 @@ class BaseMeasurementResults(object):
         return []
 
     @property
-    def metric_metadata(self) -> dict:
+    def hosts(self) -> dict[str, str]:
         return {}
+
+    @staticmethod
+    def _hosts_from(*hosts) -> dict[str, str]:
+        return {
+            host.hostid: host.hostname
+            for host in hosts
+            if getattr(host, "hostid", None) and getattr(host, "hostname", None)
+        }
+
+    @property
+    def measurement_metadata(self) -> dict:
+        return {}
+
+    @property
+    def metric_metadata(self) -> dict:
+        metadata = {}
+        for metric in self.metrics:
+            entry = {}
+            if unit := getattr(getattr(self, metric, None), "unit", None):
+                entry["unit"] = unit
+            metadata[metric] = entry
+        return metadata
 
     def align_data(self, start, end):
         return self

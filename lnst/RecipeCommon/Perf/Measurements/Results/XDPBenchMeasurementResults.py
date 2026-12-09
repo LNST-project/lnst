@@ -19,6 +19,18 @@ class XDPBenchMeasurementResults(BaseMeasurementResults):
         return self._flow
 
     @property
+    def hosts(self) -> dict[str, str]:
+        return self._hosts_from(
+            getattr(self.flow, "generator", None),
+            getattr(self.flow, "receiver", None),
+        )
+
+    @property
+    def measurement_metadata(self) -> dict:
+        label = getattr(self.flow, "label", None)
+        return {"flow": label} if label else {}
+
+    @property
     def metrics(self) -> list[str]:
         return ['generator_results', 'receiver_results']
 
