@@ -193,7 +193,7 @@ class BaselineEvaluator(BaseResultEvaluator):
             baseline_result=baseline,
             threshold=threshold,
             metric_name=metric_name,
-            metric_metadata=result.metric_metadata.get(metric_name, {}),
+            metric_metadata=result.measurement_metadata | result.metric_metadata.get(metric_name, {}),
             difference=diff,
             comparison_result=comparison_result,
             text=text,

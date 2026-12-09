@@ -38,6 +38,12 @@ class XDPRedirectCPUMeasurementResults(XDPBenchMeasurementResults):
         return self._flows
 
     @property
+    def hosts(self) -> dict[str, str]:
+        return self._hosts_from(
+            *(ns for flow in self.flows for ns in (flow.generator, flow.receiver))
+        )
+
+    @property
     def flow(self):
         first_flow = self._flows[0]
         generator_cpupins = list(
