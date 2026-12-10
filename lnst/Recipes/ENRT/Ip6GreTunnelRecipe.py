@@ -140,9 +140,9 @@ class Ip6GreTunnelRecipe(
 
     def get_packet_assert_config(self, ping_config):
         """
-        The packet assert test configuration contains filter for ip6 protocol
-        and grep patterns to match the ICMP or ICMP6 echo requests encapsulated
-        by IP6GRE.
+        The packet assert test configuration contains filter for the outer
+        carrier addresses and grep patterns to match the ICMP or ICMP6 echo
+        requests encapsulated by IP6GRE.
         """
         ip_filter = {"family": AF_INET6, "is_link_local": False}
         m1_carrier = self.matched.host1.eth0
@@ -154,7 +154,7 @@ class Ip6GreTunnelRecipe(
         ip2 = ping_config.destination_address
 
         pa_kwargs = {}
-        pa_kwargs["p_filter"] = "ip6"
+        pa_kwargs["p_filter"] = f"ip6 src {m1_carrier_ip} and ip6 dst {m2_carrier_ip}"
 
         if isinstance(ip2, Ip4Address):
             pat1 = r"{} > {}:( DSTOPT)? GREv0, .* IP {} > {}: ICMP echo request".format(
