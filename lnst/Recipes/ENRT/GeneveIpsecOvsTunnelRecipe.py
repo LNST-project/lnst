@@ -188,8 +188,10 @@ class GeneveIpsecOvsTunnelRecipe(
 
     def get_packet_assert_config(self, ping_config):
         """
-        The packet assert test configuration contains filter for ip protocol
-        and grep patterns to match the ICMP or ICMP6 echo requests.
+        The packet assert test configuration matches the ESP packets between
+        the outer carrier addresses solely by tcpdump BPF filter. The
+        encapsulated ICMP or ICMP6 echo requests are encrypted, so they
+        cannot be matched.
         """
         if self.params.carrier_ipversion == "ipv4":
             ip_filter = {"family": AF_INET}
@@ -204,14 +206,10 @@ class GeneveIpsecOvsTunnelRecipe(
         pa_kwargs = {}
 
         ip_version = "6" if self.params.carrier_ipversion == "ipv6" else ""
-        pa_kwargs["p_filter"] = f"ip{ip_version} host {m1_carrier_ip}"
-        grep_pattern = f"IP{ip_version} "
-
-        grep_pattern = r"IP{} {} > {}: ESP(.*)".format(
-            ip_version, m1_carrier_ip, m2_carrier_ip
+        pa_kwargs["p_filter"] = (
+            f"ip{ip_version} src {m1_carrier_ip} and ip{ip_version} dst "
+            f"{m2_carrier_ip} and ip{ip_version} proto 50"
         )
-
-        pa_kwargs["grep_for"] = [grep_pattern]
 
         if ping_config.count:
             pa_kwargs["p_min"] = ping_config.count
