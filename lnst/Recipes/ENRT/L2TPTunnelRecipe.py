@@ -177,8 +177,10 @@ class L2TPTunnelRecipe(PauseFramesHWConfigMixin, SimpleNetworkReq, BaseTunnelRec
 
         if self.params.carrier_ipversion == "ipv4":
             ip_filter = {"family": AF_INET}
+            ip_version = "ip"
         else:
             ip_filter = {"family": AF_INET6, "is_link_local": False}
+            ip_version = "ip6"
 
         m1_carrier = self.matched.host1.eth0
         m2_carrier = self.matched.host2.eth0
@@ -190,24 +192,15 @@ class L2TPTunnelRecipe(PauseFramesHWConfigMixin, SimpleNetworkReq, BaseTunnelRec
         encap ip: 192.168.200.1 > 192.168.200.2:  ip-proto-115 106
         """
 
-        if self.params.l2tp_encapsulation == "ip":
-            pa_kwargs["p_filter"] = "{} proto 115".format(
-                "ip" if self.params.carrier_ipversion == "ipv4" else "ip6",
-            )
-            grep_pattern = "{} {} > {}:[ ]*ip-proto-115".format(
-                "IP" if self.params.carrier_ipversion == "ipv4" else "IP6",
-                m1_carrier_ip,
-                m2_carrier_ip,
-            )
-        elif self.params.l2tp_encapsulation == "udp":
-            pa_kwargs["p_filter"] = "udp"
-            grep_pattern = "{} {}.[0-9]+ > {}.[0-9]+:[ ]*UDP".format(
-                "IP" if self.params.carrier_ipversion == "ipv4" else "IP6",
-                m1_carrier_ip,
-                m2_carrier_ip,
-            )
+        endpoints_filter = (
+            f"{ip_version} src {m1_carrier_ip} and {ip_version} dst {m2_carrier_ip}"
+        )
 
-        pa_kwargs["grep_for"] = [grep_pattern]
+        if self.params.l2tp_encapsulation == "ip":
+            pa_kwargs["p_filter"] = f"{endpoints_filter} and {ip_version} proto 115"
+        elif self.params.l2tp_encapsulation == "udp":
+            pa_kwargs["p_filter"] = f"{endpoints_filter} and udp"
+
         if ping_config.count:
             pa_kwargs["p_min"] = ping_config.count
         m2 = ping_config.destination
