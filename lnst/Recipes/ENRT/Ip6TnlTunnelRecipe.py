@@ -126,9 +126,9 @@ class Ip6TnlTunnelRecipe(MTUHWConfigMixin, PauseFramesHWConfigMixin, SimpleNetwo
 
     def get_packet_assert_config(self, ping_config):
         """
-        The packet assert test configuration contains filter for ip6 protocol
-        and grep patterns to match the ICMP6 echo requests encapsulated
-        by Ip6Tnl.
+        The packet assert test configuration contains filter for the outer
+        carrier addresses and grep patterns to match the ICMP6 echo requests
+        encapsulated by Ip6Tnl.
         """
         ip_filter = {"family": AF_INET6, "is_link_local": False}
         m1_carrier = self.matched.host1.eth0
@@ -140,7 +140,7 @@ class Ip6TnlTunnelRecipe(MTUHWConfigMixin, PauseFramesHWConfigMixin, SimpleNetwo
         ip2 = ping_config.destination_address
 
         pa_kwargs = {}
-        pa_kwargs["p_filter"] = "ip6"
+        pa_kwargs["p_filter"] = f"ip6 src {m1_carrier_ip} and ip6 dst {m2_carrier_ip}"
 
         grep_pattern = [
             "IP6 {} > {}: DSTOPT IP6 {} > {}: ICMP6".format(
