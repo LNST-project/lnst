@@ -261,9 +261,13 @@ class GeneveLwtTunnelRecipe(
 
     def get_packet_assert_config(self, ping_config):
         """
-        The packet assert test configuration contains filter for ip or ip6
-        protocol and grep patterns to match the ICMP or ICMP6 echo requests
-        encapsulated by Geneve.
+        The packet assert test configuration matches the ICMP or ICMP6 echo
+        requests encapsulated by Geneve solely by tcpdump BPF filter. The
+        filter matches the outer carrier addresses, the presence of Geneve
+        options if enabled, the Geneve VNI of the flow and the inner tunnelled
+        addresses and ICMP type. grep patterns are not used due to tcpdump
+        Geneve dissector issues, see
+        https://github.com/LNST-project/lnst/issues/460
         """
         if self.params.carrier_ipversion == "ipv4":
             ip_filter = {"family": AF_INET}
@@ -278,31 +282,37 @@ class GeneveLwtTunnelRecipe(
         ip1 = ping_config.client_bind
         ip2 = ping_config.destination_address
 
-        pa_kwargs = {}
-        if self.params.carrier_ipversion == "ipv4":
-            pa_kwargs["p_filter"] = "ip host {}".format(m1_carrier_ip)
-            grep_pattern = r"IP "
-        else:
-            pa_kwargs["p_filter"] = "ip6"
-            grep_pattern = r"IP6 "
-
         # 14:56:29.576709 IP 192.168.101.1.35551 > 192.168.101.2.6081: Geneve, Flags [none], vni 0x4d2, options [8 bytes]: IP 172.16.10.1 > 172.16.20.1: ICMP echo request, id 64, seq 1, length 64
-        options = r", options \[[0-9]+ bytes\]" if self.params.geneve_opts else ""
-        tunnel_id = f"{self._connection_to_tunnelid[(str(ip1), str(ip2))]:x}"
+        tunnel_id = self._connection_to_tunnelid[(str(ip1), str(ip2))]
 
-        grep_pattern += r"{}\.[0-9]+ > {}\.[0-9]+: Geneve.*vni 0x{}{}: ".format(
-            m1_carrier_ip,
-            m2_carrier_ip,
-            tunnel_id,
-            options,
-        )
+        # The options check must precede the geneve keyword, which shifts the
+        # offsets of the following primitives to the inner packet. The low 6
+        # bits of the first Geneve header byte are the options length.
+        if self.params.carrier_ipversion == "ipv4":
+            outer_filter = f"ip src {m1_carrier_ip} and ip dst {m2_carrier_ip}"
+            if self.params.geneve_opts:
+                outer_filter += " and udp[8] & 0x3f != 0"
+        else:
+            outer_filter = f"ip6 src {m1_carrier_ip} and ip6 dst {m2_carrier_ip}"
+            if self.params.geneve_opts:
+                # libpcap udp[] only applies to IPv4, ip6[48] is the first
+                # Geneve header byte assuming no IPv6 extension headers
+                outer_filter += " and ip6[48] & 0x3f != 0"
 
         if isinstance(ip2, Ip4Address):
-            grep_pattern += r"IP {} > {}: ICMP".format(ip1, ip2)
+            inner_filter = (
+                f"ip src {ip1} and ip dst {ip2} and icmp[icmptype] = icmp-echo"
+            )
         elif isinstance(ip2, Ip6Address):
-            grep_pattern += r"IP6 {} > {}: ICMP6".format(ip1, ip2)
+            inner_filter = (
+                f"ip6 src {ip1} and ip6 dst {ip2} and icmp6[icmp6type] = icmp6-echo"
+            )
+        else:
+            raise Exception("The destination address is nor IPv4 or IPv6 address")
 
-        pa_kwargs["grep_for"] = [grep_pattern]
+        pa_kwargs = {
+            "p_filter": f"{outer_filter} and geneve {tunnel_id} and {inner_filter}"
+        }
 
         if ping_config.count:
             pa_kwargs["p_min"] = ping_config.count
