@@ -136,9 +136,9 @@ class SitTunnelRecipe(MTUHWConfigMixin, PauseFramesHWConfigMixin, SimpleNetworkR
 
     def get_packet_assert_config(self, ping_config):
         """
-        The packet assert test configuration contains filter for ip6 protocol
-        and grep patterns to match the ICMP or ICMP6 echo requests encapsulated
-        by SIT.
+        The packet assert test configuration contains filter for the outer
+        carrier addresses and grep patterns to match the ICMP or ICMP6 echo
+        requests encapsulated by SIT.
         """
         ip_filter = {"family": AF_INET}
         m1_carrier = self.matched.host1.eth0
@@ -150,7 +150,7 @@ class SitTunnelRecipe(MTUHWConfigMixin, PauseFramesHWConfigMixin, SimpleNetworkR
         ip2 = ping_config.destination_address
 
         pa_kwargs = {}
-        pa_kwargs["p_filter"] = "ip host {}".format(m1_carrier_ip)
+        pa_kwargs["p_filter"] = f"ip src {m1_carrier_ip} and ip dst {m2_carrier_ip}"
 
         # TODO: handle mplsip mode
         if isinstance(ip2, Ip4Address):
