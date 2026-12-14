@@ -480,11 +480,14 @@ class Device(object, metaclass=DeviceMeta):
     def hwaddr(self):
         """hwaddr attribute getter
 
-        Returns a HWAddress object representing the hardware address of the
-        device as reported by the kernel.
+        Returns a HWAddress object representing the Ethernet address of the
+        device as reported by the kernel, or None if the kernel reports an
+        address of a different length. ipip, gre and sit links have a 4 octet
+        address, ip6gre and ip6tnl links have a 16 octet address.
         """
-        if self._nl_msg.get_attr("IFLA_ADDRESS"):
-            return hwaddress(self._nl_msg.get_attr("IFLA_ADDRESS"))
+        addr = self._nl_msg.get_attr("IFLA_ADDRESS")
+        if addr and addr.count(":") == 5:
+            return hwaddress(addr)
         else:
             return None
 
