@@ -18,6 +18,7 @@ class MetricComparison:
     current_result: PerfMeasurementResults
     baseline_result: Optional[PerfMeasurementResults]
     threshold: Optional[float]
+    measurement_metadata: dict
     metric_name: str
     metric_metadata: dict
     difference: Optional[float]
@@ -192,8 +193,9 @@ class BaselineEvaluator(BaseResultEvaluator):
             current_result=result,
             baseline_result=baseline,
             threshold=threshold,
+            measurement_metadata=result.measurement_metadata,
             metric_name=metric_name,
-            metric_metadata=result.measurement_metadata | result.metric_metadata.get(metric_name, {}),
+            metric_metadata=result.metric_metadata.get(metric_name, {}),
             difference=diff,
             comparison_result=comparison_result,
             text=text,
