@@ -30,10 +30,11 @@ class SimpleMacsecRecipe(CommonHWSubConfigMixin, SimpleNetworkReq, BaremetalEnrt
         host1, host2 = self.matched.host1, self.matched.host2
         config = super().test_wide_configuration(config)
 
-        config.endpoint1 = host1.eth0
-        config.endpoint2 = host2.eth0
         config.host1 = host1
         config.host2 = host2
+
+        for host in [host1, host2]:
+            host.eth0.up_and_wait()
 
         return config
 
@@ -69,7 +70,6 @@ class SimpleMacsecRecipe(CommonHWSubConfigMixin, SimpleNetworkReq, BaremetalEnrt
         for host in [host1, host2]:
             config.configure_and_track_ip(host.msec0, next(ipv4_addr))
             config.configure_and_track_ip(host.msec0, next(ipv6_addr))
-            host.eth0.up()
             host.msec0.up()
             self.wait_tentative_ips([host.eth0, host.msec0])
 
@@ -91,8 +91,7 @@ class SimpleMacsecRecipe(CommonHWSubConfigMixin, SimpleNetworkReq, BaremetalEnrt
             config.untrack_device(host.msec0)
             host.msec0.destroy()
             del host.msec0
-        config.endpoint1.down()
-        config.endpoint2.down()
+
         super().remove_sub_configuration(config)
 
     def generate_ping_configurations(self, config):
