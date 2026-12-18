@@ -182,14 +182,16 @@ class GreLwtTunnelRecipe(
 
     def get_packet_assert_config(self, ping_config):
         """
-        The packet assert test configuration contains filter for gre protocol
-        and grep patterns to match the ICMP or ICMP6 echo requests encapsulated
-        by Gre.
+        The packet assert test configuration contains filter for the outer
+        carrier addresses and gre protocol and grep patterns to match the ICMP
+        or ICMP6 echo requests encapsulated by Gre.
         """
         if self.params.carrier_ipversion == "ipv4":
             ip_filter = {"family": AF_INET}
+            ip_version = "ip"
         else:
             ip_filter = {"family": AF_INET6, "is_link_local": False}
+            ip_version = "ip6"
 
         m1_carrier = self.matched.host1.eth0
         m2_carrier = self.matched.host2.eth0
@@ -200,7 +202,10 @@ class GreLwtTunnelRecipe(
         ip2 = ping_config.destination_address
 
         pa_kwargs = {}
-        pa_kwargs["p_filter"] = "proto gre"
+        pa_kwargs["p_filter"] = (
+            f"{ip_version} src {m1_carrier_ip} and {ip_version} dst {m2_carrier_ip} "
+            "and proto gre"
+        )
 
         if isinstance(ip2, Ip4Address):
             pat1 = r"{} > {}: GREv0, .* IP {} > {}: ICMP echo request".format(
